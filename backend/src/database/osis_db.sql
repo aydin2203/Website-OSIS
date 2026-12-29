@@ -1,0 +1,352 @@
+-- Database Website OSIS SMK Telkom Makassar (MySQL 8.0+)
+CREATE DATABASE IF NOT EXISTS osis_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE osis_db;
+
+CREATE TABLE users (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  nama VARCHAR(100) NOT NULL,
+  email VARCHAR(100) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  kelas VARCHAR(20) NULL,
+  foto VARCHAR(255) NULL,
+  instagram VARCHAR(100) NULL,
+  peran ENUM('anggota','admin','pembina') NOT NULL DEFAULT 'anggota',
+  status ENUM('menunggu','aktif','nonaktif') NOT NULL DEFAULT 'menunggu',
+  tampil_publik BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB COMMENT='Akun login semua pengguna';
+
+CREATE TABLE periode (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  nama VARCHAR(20) NOT NULL UNIQUE,
+  tgl_mulai DATE NOT NULL,
+  tgl_selesai DATE NOT NULL,
+  aktif BOOLEAN NOT NULL DEFAULT FALSE,
+  CHECK (tgl_selesai > tgl_mulai),
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB COMMENT='Masa kepengurusan';
+
+CREATE TABLE divisi (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  nama VARCHAR(50) NOT NULL UNIQUE,
+  deskripsi TEXT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB COMMENT='Daftar divisi OSIS';
+
+CREATE TABLE kepengurusan (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT UNSIGNED NOT NULL,
+  periode_id BIGINT UNSIGNED NOT NULL,
+  divisi_id BIGINT UNSIGNED NULL,
+  jabatan VARCHAR(50) NOT NULL,
+  UNIQUE KEY uq_user_periode (user_id, periode_id),
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_kepengurusan_user_id FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_kepengurusan_periode_id FOREIGN KEY (periode_id) REFERENCES periode(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_kepengurusan_divisi_id FOREIGN KEY (divisi_id) REFERENCES divisi(id) ON DELETE SET NULL
+) ENGINE=InnoDB COMMENT='Jabatan anggota per periode';
+
+CREATE TABLE program_kerja (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  periode_id BIGINT UNSIGNED NOT NULL,
+  nama VARCHAR(150) NOT NULL,
+  deskripsi TEXT NULL,
+  status ENUM('rencana','berjalan','selesai') NOT NULL DEFAULT 'rencana',
+  progres TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  CHECK (progres <= 100),
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_program_kerja_periode_id FOREIGN KEY (periode_id) REFERENCES periode(id) ON DELETE RESTRICT
+) ENGINE=InnoDB COMMENT='Program atau event OSIS';
+
+CREATE TABLE admin_trial (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT UNSIGNED NOT NULL,
+  program_id BIGINT UNSIGNED NOT NULL,
+  mulai_at DATETIME NOT NULL,
+  berakhir_at DATETIME NOT NULL,
+  diberikan_oleh BIGINT UNSIGNED NOT NULL,
+  CHECK (berakhir_at > mulai_at),
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_admin_trial_user_id FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_admin_trial_program_id FOREIGN KEY (program_id) REFERENCES program_kerja(id) ON DELETE CASCADE,
+  CONSTRAINT fk_admin_trial_diberikan_oleh FOREIGN KEY (diberikan_oleh) REFERENCES users(id) ON DELETE RESTRICT
+) ENGINE=InnoDB COMMENT='Hak admin sementara ketua panitia';
+
+CREATE TABLE agenda (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  periode_id BIGINT UNSIGNED NOT NULL,
+  program_id BIGINT UNSIGNED NULL,
+  judul VARCHAR(150) NOT NULL,
+  jenis ENUM('rapat','event','timeline') NOT NULL,
+  fase TINYINT UNSIGNED NULL,
+  mulai_at DATETIME NOT NULL,
+  selesai_at DATETIME NULL,
+  lokasi VARCHAR(150) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_agenda_periode_id FOREIGN KEY (periode_id) REFERENCES periode(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_agenda_program_id FOREIGN KEY (program_id) REFERENCES program_kerja(id) ON DELETE SET NULL
+) ENGINE=InnoDB COMMENT='Timeline, rapat, dan jadwal kegiatan';
+
+CREATE TABLE tugas (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  program_id BIGINT UNSIGNED NULL,
+  pemberi_id BIGINT UNSIGNED NOT NULL,
+  judul VARCHAR(150) NOT NULL,
+  deskripsi TEXT NULL,
+  bobot TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  tenggat_at DATETIME NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_tugas_program_id FOREIGN KEY (program_id) REFERENCES program_kerja(id) ON DELETE SET NULL,
+  CONSTRAINT fk_tugas_pemberi_id FOREIGN KEY (pemberi_id) REFERENCES users(id) ON DELETE RESTRICT
+) ENGINE=InnoDB COMMENT='Tugas dari admin atau pembina';
+
+CREATE TABLE tugas_penerima (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  tugas_id BIGINT UNSIGNED NOT NULL,
+  user_id BIGINT UNSIGNED NOT NULL,
+  status ENUM('baru','dikerjakan','selesai') NOT NULL DEFAULT 'baru',
+  selesai_at DATETIME NULL,
+  UNIQUE KEY uq_tugas_user (tugas_id, user_id),
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_tugas_penerima_tugas_id FOREIGN KEY (tugas_id) REFERENCES tugas(id) ON DELETE CASCADE,
+  CONSTRAINT fk_tugas_penerima_user_id FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB COMMENT='Penerima dan status tiap tugas';
+
+CREATE TABLE piket (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  tanggal DATE NOT NULL,
+  jam_mulai TIME NOT NULL,
+  jam_selesai TIME NOT NULL,
+  UNIQUE KEY uq_giliran (tanggal, jam_mulai),
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB COMMENT='Giliran jadwal piket lobby';
+
+CREATE TABLE piket_petugas (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  piket_id BIGINT UNSIGNED NOT NULL,
+  user_id BIGINT UNSIGNED NOT NULL,
+  UNIQUE KEY uq_piket_user (piket_id, user_id),
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_piket_petugas_piket_id FOREIGN KEY (piket_id) REFERENCES piket(id) ON DELETE CASCADE,
+  CONSTRAINT fk_piket_petugas_user_id FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB COMMENT='Petugas tiap giliran piket';
+
+CREATE TABLE absensi_sesi (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  agenda_id BIGINT UNSIGNED NULL,
+  judul VARCHAR(150) NOT NULL,
+  waktu DATETIME NOT NULL,
+  dibuat_oleh BIGINT UNSIGNED NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_absensi_sesi_agenda_id FOREIGN KEY (agenda_id) REFERENCES agenda(id) ON DELETE SET NULL,
+  CONSTRAINT fk_absensi_sesi_dibuat_oleh FOREIGN KEY (dibuat_oleh) REFERENCES users(id) ON DELETE RESTRICT
+) ENGINE=InnoDB COMMENT='Sesi absensi rapat atau kegiatan';
+
+CREATE TABLE absensi_detail (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  sesi_id BIGINT UNSIGNED NOT NULL,
+  user_id BIGINT UNSIGNED NOT NULL,
+  status ENUM('hadir','izin','sakit','alpha') NOT NULL,
+  metode ENUM('manual','ai') NOT NULL DEFAULT 'manual',
+  diverifikasi_oleh BIGINT UNSIGNED NULL,
+  UNIQUE KEY uq_sesi_user (sesi_id, user_id),
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_absensi_detail_sesi_id FOREIGN KEY (sesi_id) REFERENCES absensi_sesi(id) ON DELETE CASCADE,
+  CONSTRAINT fk_absensi_detail_user_id FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_absensi_detail_diverifikasi_oleh FOREIGN KEY (diverifikasi_oleh) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB COMMENT='Kehadiran tiap anggota';
+
+CREATE TABLE poin_jiwa_batch (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  kode VARCHAR(20) NOT NULL UNIQUE,
+  status ENUM('aktif','diekspor') NOT NULL DEFAULT 'aktif',
+  diekspor_oleh BIGINT UNSIGNED NULL,
+  diekspor_at DATETIME NULL,
+  file_path VARCHAR(255) NULL,
+  penanda_aktif TINYINT AS (IF(status = 'aktif', 1, NULL)) STORED,
+  UNIQUE KEY uq_satu_batch_aktif (penanda_aktif),
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_poin_jiwa_batch_diekspor_oleh FOREIGN KEY (diekspor_oleh) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB COMMENT='File jurnal POIN JIWA';
+
+CREATE TABLE poin_jiwa_entri (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  batch_id BIGINT UNSIGNED NOT NULL,
+  sesi_id BIGINT UNSIGNED NOT NULL,
+  catatan TEXT NULL,
+  diinput_oleh BIGINT UNSIGNED NOT NULL,
+  UNIQUE KEY uq_entri_sesi (sesi_id),
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_poin_jiwa_entri_batch_id FOREIGN KEY (batch_id) REFERENCES poin_jiwa_batch(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_poin_jiwa_entri_sesi_id FOREIGN KEY (sesi_id) REFERENCES absensi_sesi(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_poin_jiwa_entri_diinput_oleh FOREIGN KEY (diinput_oleh) REFERENCES users(id) ON DELETE RESTRICT
+) ENGINE=InnoDB COMMENT='Satu kegiatan dalam batch POIN JIWA';
+
+CREATE TABLE dokumentasi (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  sesi_id BIGINT UNSIGNED NOT NULL,
+  file_path VARCHAR(255) NOT NULL,
+  diunggah_oleh BIGINT UNSIGNED NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_dokumentasi_sesi_id FOREIGN KEY (sesi_id) REFERENCES absensi_sesi(id) ON DELETE CASCADE,
+  CONSTRAINT fk_dokumentasi_diunggah_oleh FOREIGN KEY (diunggah_oleh) REFERENCES users(id) ON DELETE RESTRICT
+) ENGINE=InnoDB COMMENT='Foto dokumentasi kegiatan';
+
+CREATE TABLE template_dokumen (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  jenis ENUM('proposal','surat','sk','lpj','sp','rencana','poin_jiwa') NOT NULL,
+  nama VARCHAR(100) NOT NULL,
+  file_path VARCHAR(255) NOT NULL,
+  diunggah_oleh BIGINT UNSIGNED NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_template_dokumen_diunggah_oleh FOREIGN KEY (diunggah_oleh) REFERENCES users(id) ON DELETE RESTRICT
+) ENGINE=InnoDB COMMENT='Template dokumen OSIS';
+
+CREATE TABLE dokumen (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  program_id BIGINT UNSIGNED NULL,
+  template_id BIGINT UNSIGNED NULL,
+  jenis ENUM('proposal','surat','sk','lpj','sp','rencana') NOT NULL,
+  judul VARCHAR(150) NOT NULL,
+  prompt_ai TEXT NULL,
+  isi LONGTEXT NULL,
+  file_path VARCHAR(255) NULL,
+  status ENUM('draf','menunggu','revisi','ditolak','disetujui') NOT NULL DEFAULT 'draf',
+  dibuat_oleh BIGINT UNSIGNED NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_dokumen_program_id FOREIGN KEY (program_id) REFERENCES program_kerja(id) ON DELETE SET NULL,
+  CONSTRAINT fk_dokumen_template_id FOREIGN KEY (template_id) REFERENCES template_dokumen(id) ON DELETE SET NULL,
+  CONSTRAINT fk_dokumen_dibuat_oleh FOREIGN KEY (dibuat_oleh) REFERENCES users(id) ON DELETE RESTRICT
+) ENGINE=InnoDB COMMENT='Proposal, surat, SK, LPJ, SP, dan rencana';
+
+CREATE TABLE persetujuan (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  dokumen_id BIGINT UNSIGNED NOT NULL,
+  pembina_id BIGINT UNSIGNED NOT NULL,
+  tenggat_at DATETIME NOT NULL,
+  keputusan ENUM('menunggu','disetujui','revisi','ditolak','otomatis') NOT NULL DEFAULT 'menunggu',
+  catatan TEXT NULL,
+  diputuskan_at DATETIME NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_persetujuan_dokumen_id FOREIGN KEY (dokumen_id) REFERENCES dokumen(id) ON DELETE CASCADE,
+  CONSTRAINT fk_persetujuan_pembina_id FOREIGN KEY (pembina_id) REFERENCES users(id) ON DELETE RESTRICT
+) ENGINE=InnoDB COMMENT='Riwayat keputusan pembina';
+
+CREATE TABLE surat_peringatan (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  dokumen_id BIGINT UNSIGNED NOT NULL,
+  user_id BIGINT UNSIGNED NOT NULL,
+  tingkat TINYINT UNSIGNED NOT NULL,
+  alasan TEXT NOT NULL,
+  tgl_kejadian DATE NOT NULL,
+  UNIQUE KEY uq_sp_dokumen (dokumen_id),
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_surat_peringatan_dokumen_id FOREIGN KEY (dokumen_id) REFERENCES dokumen(id) ON DELETE CASCADE,
+  CONSTRAINT fk_surat_peringatan_user_id FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT
+) ENGINE=InnoDB COMMENT='Data khusus surat peringatan';
+
+CREATE TABLE berita (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  judul VARCHAR(150) NOT NULL,
+  isi TEXT NULL,
+  gambar VARCHAR(255) NULL,
+  urutan INT NOT NULL DEFAULT 0,
+  terbit BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB COMMENT='Headline carousel';
+
+CREATE TABLE program_info (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  program_id BIGINT UNSIGNED NOT NULL,
+  tipe ENUM('daftar','juknis','grup','faq','lain') NOT NULL,
+  judul VARCHAR(200) NOT NULL,
+  isi TEXT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_program_info_program_id FOREIGN KEY (program_id) REFERENCES program_kerja(id) ON DELETE CASCADE
+) ENGINE=InnoDB COMMENT='Link pendaftaran, juknis, grup, dan FAQ';
+
+CREATE TABLE wrapped (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  bulan DATE NOT NULL UNIQUE,
+  judul VARCHAR(150) NOT NULL,
+  ringkasan TEXT NULL,
+  terbit BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB COMMENT='OSIS Wrapped bulanan';
+
+CREATE TABLE mitra (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  nama VARCHAR(100) NOT NULL,
+  logo_path VARCHAR(255) NOT NULL,
+  url VARCHAR(255) NULL,
+  urutan INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB COMMENT='Logo mitra OSIS';
+
+CREATE TABLE saran_publik (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  nama VARCHAR(100) NULL,
+  anonim BOOLEAN NOT NULL DEFAULT TRUE,
+  pesan TEXT NOT NULL,
+  status ENUM('baru','dibaca','ditolak') NOT NULL DEFAULT 'baru',
+  CHECK (anonim = FALSE OR nama IS NULL),
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB COMMENT='Saran dan masukan pengunjung';
+
+CREATE TABLE kerja_sama (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  nama_instansi VARCHAR(150) NOT NULL,
+  kontak VARCHAR(100) NOT NULL,
+  jenis VARCHAR(100) NULL,
+  pesan TEXT NOT NULL,
+  status ENUM('baru','diproses','diterima','ditolak') NOT NULL DEFAULT 'baru',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB COMMENT='Pengajuan kerja sama calon mitra';
+
+CREATE TABLE masukan_anggota (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  penerima_id BIGINT UNSIGNED NOT NULL,
+  pesan TEXT NOT NULL,
+  status ENUM('baru','dibaca','disembunyikan') NOT NULL DEFAULT 'baru',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_masukan_anggota_penerima_id FOREIGN KEY (penerima_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB COMMENT='Masukan anonim sesama pengurus';
+
+CREATE TABLE notifikasi (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT UNSIGNED NOT NULL,
+  judul VARCHAR(150) NOT NULL,
+  pesan TEXT NULL,
+  url VARCHAR(255) NULL,
+  dibaca_at DATETIME NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_notifikasi_user_id FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB COMMENT='Pemberitahuan tugas dan jadwal';

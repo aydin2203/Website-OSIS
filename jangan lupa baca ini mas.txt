@@ -1,16 +1,29 @@
-Landing Page dlu di Kerja
-yang perlu dlu di kerja tabel itu yang ini di bawah
-| | |
-V V V
-Urutan	Tabel
-1	periode
-2	divisi
-3	users	
-4	kepengurusan
-5	program_kerja
-6	program_info
-7	agenda
-8	berita
-9	mitra
-10	wrapped
-11	pengaturan_situs
+ absensi_detail  ✅
+ absensi_sesi    ✅
+ admin_trial     ✅
+ agenda          ✅
+ berita          ✅
+ divisi          ✅
+ dokumen         ✅
+ dokumentasi     ✅
+ kepengurusan    ✅
+ kerja_sama      ✅
+ masukan_anggota ✅
+ mitra           ✅
+ notifikasi      ✅
+ pengaturan_situs✅
+ periode         ✅
+ persetujuan     ✅
+ piket           ✅
+ piket_petugas   ✅
+ poin_jiwa_batch ✅
+ poin_jiwa_entri ✅
+ program_info    ✅
+ program_kerja   ✅
+ saran_publik    
+ surat_peringatan
+ template_dokumen
+ tugas           
+ tugas_penerima  
+ users           ✅
+ wrapped         ✅

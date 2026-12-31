@@ -20,10 +20,10 @@
  poin_jiwa_entri ✅
  program_info    ✅
  program_kerja   ✅
- saran_publik    
- surat_peringatan
- template_dokumen
- tugas           
- tugas_penerima  
+ saran_publik    ✅
+ surat_peringatan✅
+ template_dokumen✅
+ tugas           ✅
+ tugas_penerima  ✅
  users           ✅
  wrapped         ✅

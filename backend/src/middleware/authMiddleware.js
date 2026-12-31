@@ -48,7 +48,7 @@ const verifyToken = async (req, res, next) => {
 
 const authorizeRoles = (...allowedRoles) => {
     return (req, res, next) => {
-        if(!req.user || !allowedRoles.includes(req.user.role)) {
+        if(!req.user || !allowedRoles.includes(req.user.peran)) {
             return res.status(403).json({
                 success: false,
                 message: 'Akses dilarang! Anda tidak memiliki izin untuk fitur ini'

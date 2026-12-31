@@ -1,20 +1,20 @@
-const persetujanModel = require('../models/persetujanModel');
+const persetujuanModel = require('../models/persetujuanModel');
 
 // ==========================================
 // 1. Mengambil semua proyek (GET ALL)
 // ==========================================
-const getAllpersetujans = async (req, res) => {
+const getAllpersetujuans = async (req, res) => {
     try {
-        const persetujans = await persetujanModel.getAllpersetujans();
+        const persetujuans = await persetujuanModel.getAllpersetujuans();
 
         res.status(200).json({
             success: true,
             message: 'Berhasil mengambil semua data proyek.',
-            total: persetujans.length,
-            data: persetujans
+            total: persetujuans.length,
+            data: persetujuans
         });
     } catch (error) {
-        console.error('Error getAllpersetujans:', error.message);
+        console.error('Error getAllpersetujuans:', error.message);
         res.status(500).json({
             success: false,
             message: 'Terjadi kesalahan pada server.',
@@ -26,12 +26,12 @@ const getAllpersetujans = async (req, res) => {
 // ==========================================
 // 2. Mengambil satu proyek berdasarkan ID (GET BY ID)
 // ==========================================
-const getpersetujanById = async (req, res) => {
+const getpersetujuanById = async (req, res) => {
     try {
         const { id } = req.params;
-        const persetujan = await persetujanModel.getpersetujanById(id);
+        const persetujuan = await persetujuanModel.getpersetujuanById(id);
 
-        if (!persetujan) {
+        if (!persetujuan) {
             return res.status(404).json({
                 success: false,
                 message: `Proyek dengan ID ${id} tidak ditemukan.`
@@ -41,10 +41,10 @@ const getpersetujanById = async (req, res) => {
         res.status(200).json({
             success: true,
             message: 'Berhasil mengambil data proyek.',
-            data: persetujan
+            data: persetujuan
         });
     } catch (error) {
-        console.error('Error getpersetujanById:', error.message);
+        console.error('Error getpersetujuanById:', error.message);
         res.status(500).json({
             success: false,
             message: 'Terjadi kesalahan pada server.',
@@ -56,7 +56,7 @@ const getpersetujanById = async (req, res) => {
 // ==========================================
 // 3. Menambahkan proyek baru (CREATE / POST)
 // ==========================================
-const createpersetujan = async (req, res) => {
+const createpersetujuan = async (req, res) => {
     try {
         const data = req.body;
 
@@ -68,7 +68,7 @@ const createpersetujan = async (req, res) => {
             });
         }
 
-        const result = await persetujanModel.createpersetujan(data);
+        const result = await persetujuanModel.createpersetujuan(data);
 
         res.status(201).json({
             success: true,
@@ -76,7 +76,7 @@ const createpersetujan = async (req, res) => {
             data: { id: result.insertId }
         });
     } catch (error) {
-        console.error('Error createpersetujan:', error.message);
+        console.error('Error createpersetujuan:', error.message);
         res.status(500).json({
             success: false,
             message: 'Terjadi kesalahan pada server.',
@@ -88,9 +88,9 @@ const createpersetujan = async (req, res) => {
 // ==========================================
 // 4. Memperbarui data proyek (UPDATE / PUT)
 // ==========================================
-const updatepersetujan = async (req, res) => {
+const updatepersetujuan = async (req, res) => {
     try {
-        const persetujans = await persetujanModel.getAllpersetujans();
+        const persetujuans = await persetujuanModel.getAllpersetujuans();
         const { id } = req.params;
         const data = req.body;
 
@@ -102,7 +102,7 @@ const updatepersetujan = async (req, res) => {
             });
         }
 
-        const result = await persetujanModel.updatepersetujan(id, data);
+        const result = await persetujuanModel.updatepersetujuan(id, data);
 
         if (result.affectedRows === 0) {
             return res.status(404).json({
@@ -114,10 +114,10 @@ const updatepersetujan = async (req, res) => {
         res.status(200).json({
             success: true,
             message: 'Data proyek berhasil diperbarui.',
-            data: persetujans
+            data: persetujuans
         });
     } catch (error) {
-        console.error('Error updatepersetujan:', error.message);
+        console.error('Error updatepersetujuan:', error.message);
         res.status(500).json({
             success: false,
             message: 'Terjadi kesalahan pada server.',
@@ -129,10 +129,10 @@ const updatepersetujan = async (req, res) => {
 // ==========================================
 // 5. Menghapus proyek (DELETE)
 // ==========================================
-const deletepersetujan = async (req, res) => {
+const deletepersetujuan = async (req, res) => {
     try {
         const { id } = req.params;
-        const result = await persetujanModel.deletepersetujan(id);
+        const result = await persetujuanModel.deletepersetujuan(id);
 
         if (result.affectedRows === 0) {
             return res.status(404).json({
@@ -146,7 +146,7 @@ const deletepersetujan = async (req, res) => {
             message: 'Proyek berhasil dihapus.'
         });
     } catch (error) {
-        console.error('Error deletepersetujan:', error.message);
+        console.error('Error deletepersetujuan:', error.message);
         res.status(500).json({
             success: false,
             message: 'Terjadi kesalahan pada server.',
@@ -156,9 +156,9 @@ const deletepersetujan = async (req, res) => {
 };
 
 module.exports = {
-    getAllpersetujans,
-    getpersetujanById,
-    createpersetujan,
-    updatepersetujan,
-    deletepersetujan
+    getAllpersetujuans,
+    getpersetujuanById,
+    createpersetujuan,
+    updatepersetujuan,
+    deletepersetujuan
 };

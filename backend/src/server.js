@@ -14,27 +14,31 @@ app.use(express.json());
 const authRoutes = require('./routes/authRoutes');
 const periodeRoutes = require('./routes/periodeRoutes');
 const divisiRoutes = require('./routes/divisiRoutes');
-const kepengurusanRoutes = require('./routes/kepengrusanRoutes');
+const kepengurusanRoutes = require('./routes/kepengurusanRoutes');
 const program_kerjaRoutes = require('./routes/program_kerjaRoutes');
 const program_infoRoutes = require('./routes/program_infoRoutes');
 const agendaRoutes = require('./routes/agendaRoutes');
 const beritaRoutes = require('./routes/beritaRoutes');
 const mitraRoutes = require('./routes/mitraRoutes');
-const wrappedRoutes = require('./routes/wrappedoutes');
+const wrappedRoutes = require('./routes/wrappedRoutes');
 const absensi_detailRoutes = require('./routes/absensi_detailRoutes');
 const absensi_sesiRoutes = require('./routes/absensi_sesiRoutes');
 const admin_trialRoutes = require('./routes/admin_trialRoutes');
 const dokumenRoutes = require('./routes/dokumenRoutes');
 const dokumentasiRoutes = require('./routes/dokumentasiRoutes');
-const kerja_samaRoutes = require('./routes/kerja_samaiRoutes');
+const kerja_samaRoutes = require('./routes/kerja_samaRoutes');
 const masukan_anggotaRoutes = require('./routes/masukan_anggotaRoutes');
 const notifikasiRoutes = require('./routes/notifikasiRoutes');
-const persetujuanRoutes = require('./routes/persutujanRoutes');
+const persetujuanRoutes = require('./routes/persetujuanRoutes');
 const piketRoutes = require('./routes/piketRoutes');
 const piket_petugasRoutes = require('./routes/piket_petugasRoutes');
 const poin_jiwa_batchRoutes = require('./routes/poin_jiwa_batchRoutes');
 const poin_jiwa_entriRoutes = require('./routes/poin_jiwa_entriRoutes');
 const saran_publikRoutes = require('./routes/saran_publikRoutes');
+const surat_peringatanRoutes = require('./routes/surat_peringatanRoutes');
+const template_dokumenRoutes = require('./routes/template_dokumenRoutes');
+const tugasRoutes = require('./routes/tugasRoutes');
+const tugas_penerimaRoutes = require('./routes/tugas_penerimaRoutes')
 
 app.use('/api/auth', authRoutes);
 app.use('/api/periode', periodeRoutes);
@@ -60,6 +64,10 @@ app.use('/api/piket_petugas', piket_petugasRoutes);
 app.use('/api/poin_jiwa_batch', poin_jiwa_batchRoutes);
 app.use('/api/poin_jiwa_entri', poin_jiwa_entriRoutes);
 app.use('/api/saran_publik', saran_publikRoutes);
+app.use('/api/surat_peringatan', surat_peringatanRoutes);
+app.use('/api/template_dokumen', template_dokumenRoutes);
+app.use('/api/tugas', tugasRoutes);
+app.use('/api/tugas_penerima', tugas_penerimaRoutes);
 
 
 app.listen(PORT, () => {

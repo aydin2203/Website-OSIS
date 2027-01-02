@@ -350,3 +350,19 @@ CREATE TABLE notifikasi (
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_notifikasi_user_id FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB COMMENT='Pemberitahuan tugas dan jadwal';
+
+-- Tambahan untuk landing page
+CREATE TABLE pengaturan_situs (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  bagian ENUM('navigasi','hero','login','formulir','footer') NOT NULL,
+  kunci VARCHAR(50) NOT NULL,
+  nilai TEXT NOT NULL,
+  urutan INT NOT NULL DEFAULT 0,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_bagian_kunci (bagian, kunci)
+) COMMENT='Teks, tautan, dan media sosial landing page';
+ALTER TABLE agenda ADD publik BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE program_info ADD urutan INT NOT NULL DEFAULT 0;
+ALTER TABLE kepengurusan ADD urutan INT NOT NULL DEFAULT 0;
+ALTER TABLE saran_publik ADD judul VARCHAR(150) NOT NULL AFTER id;
+ALTER TABLE kerja_sama ADD judul VARCHAR(150) NOT NULL AFTER id;

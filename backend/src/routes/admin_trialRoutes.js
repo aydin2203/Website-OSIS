@@ -4,10 +4,10 @@ const admin_trialController = require('../controllers/admin_trialController');
 const { verifyToken, authorizeRoles } = require('../middleware/authMiddleware');
 
 // GET /api/admin_trials - Mengambil semua proyek
-router.get('/', admin_trialController.getAlladmin_trials);
+router.get('/', verifyToken, authorizeRoles('admin'), admin_trialController.getAlladmin_trials);
 
 // GET /api/admin_trials/:id - Mengambil satu proyek berdasarkan ID
-router.get('/:id', admin_trialController.getadmin_trialById);
+router.get('/:id', verifyToken, authorizeRoles('admin'), admin_trialController.getadmin_trialById);
 
 // POST /api/admin_trials - Menambahkan proyek baru
 router.post('/', verifyToken, authorizeRoles('admin'), admin_trialController.createadmin_trial);

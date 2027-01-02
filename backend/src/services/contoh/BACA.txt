@@ -1,0 +1,5 @@
+Taruh contoh dokumen di folder ini, satu file per jenis:
+proposal.txt, surat.txt, sk.txt, lpj.txt, rencana.txt
+
+Samarkan dulu nama, nomor HP, NIS, tanda tangan, dan nominal sensitif.
+Buat contoh yang ringkas (sekitar 2-3 halaman) agar muat dibaca model.

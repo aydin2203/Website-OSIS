@@ -1,164 +1,85 @@
 const template_dokumenModel = require('../models/template_dokumenModel');
 
-// ==========================================
-// 1. Mengambil semua proyek (GET ALL)
-// ==========================================
+const filterAkses = (req) => ({});
+
+const bolehLihat = (req, row) => Object.entries(filterAkses(req)).every(([k, v]) => row[k] === v);
+
+const gagal = (res, error) => {
+    console.error('Error template_dokumen:', error.message);
+    if (error.code === 'ER_DUP_ENTRY') {
+        return res.status(409).json({ success: false, message: 'Data sudah ada.' });
+    }
+    if (error.code === 'ER_ROW_IS_REFERENCED_2') {
+        return res.status(409).json({ success: false, message: 'Data masih dipakai di tabel lain.' });
+    }
+    if (error.sqlState && ['22', '23', 'HY'].includes(error.sqlState.slice(0, 2))) {
+        return res.status(400).json({ success: false, message: 'Isian tidak valid, periksa kembali datanya.' });
+    }
+    return res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server.' });
+};
+
+const tidakAda = (res, id) => res.status(404).json({ success: false, message: `Data dengan ID ${id} tidak ditemukan.` });
+
 const getAlltemplate_dokumens = async (req, res) => {
     try {
-        const template_dokumens = await template_dokumenModel.getAlltemplate_dokumens();
-
-        res.status(200).json({
-            success: true,
-            message: 'Berhasil mengambil semua data proyek.',
-            total: template_dokumens.length,
-            data: template_dokumens
-        });
+        const data = await template_dokumenModel.getAlltemplate_dokumens(filterAkses(req));
+        res.status(200).json({ success: true, total: data.length, data });
     } catch (error) {
-        console.error('Error getAlltemplate_dokumens:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: error.message
-        });
+        gagal(res, error);
     }
 };
 
-// ==========================================
-// 2. Mengambil satu proyek berdasarkan ID (GET BY ID)
-// ==========================================
 const gettemplate_dokumenById = async (req, res) => {
     try {
-        const { id } = req.params;
-        const template_dokumen = await template_dokumenModel.gettemplate_dokumenById(id);
-
-        if (!template_dokumen) {
-            return res.status(404).json({
-                success: false,
-                message: `Proyek dengan ID ${id} tidak ditemukan.`
-            });
-        }
-
-        res.status(200).json({
-            success: true,
-            message: 'Berhasil mengambil data proyek.',
-            data: template_dokumen
-        });
+        const data = await template_dokumenModel.gettemplate_dokumenById(req.params.id);
+        if (!data || !bolehLihat(req, data)) return tidakAda(res, req.params.id);
+        res.status(200).json({ success: true, data });
     } catch (error) {
-        console.error('Error gettemplate_dokumenById:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: error.message
-        });
+        gagal(res, error);
     }
 };
 
-// ==========================================
-// 3. Menambahkan proyek baru (CREATE / POST)
-// ==========================================
 const createtemplate_dokumen = async (req, res) => {
     try {
-        const data = req.body;
+        const data = { ...req.body };
+        data.diunggah_oleh = req.user.id;
 
-        // Validasi: pastikan nama tidak kosong
-        if (!data.nama) {
-            return res.status(400).json({
-                success: false,
-                message: 'Kolom "nama" wajib diisi!'
-            });
+        const kosong = ['jenis', 'nama', 'file_path'].filter((k) => data[k] === undefined || data[k] === null || data[k] === '');
+        if (kosong.length) {
+            return res.status(400).json({ success: false, message: `Wajib diisi: ${kosong.join(', ')}` });
         }
 
         const result = await template_dokumenModel.createtemplate_dokumen(data);
-
-        res.status(201).json({
-            success: true,
-            message: 'Proyek baru berhasil ditambahkan!',
-            data: { id: result.insertId }
-        });
+        res.status(201).json({ success: true, message: 'Data berhasil ditambahkan.', data: { id: result.insertId } });
     } catch (error) {
-        console.error('Error createtemplate_dokumen:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: error.message
-        });
+        gagal(res, error);
     }
 };
 
-// ==========================================
-// 4. Memperbarui data proyek (UPDATE / PUT)
-// ==========================================
 const updatetemplate_dokumen = async (req, res) => {
     try {
-        const template_dokumens = await template_dokumenModel.getAlltemplate_dokumens();
-        const { id } = req.params;
-        const data = req.body;
+        const data = { ...req.body };
+        delete data.diunggah_oleh;
 
-        // Validasi: pastikan nama tidak kosong
-        if (!data.nama) {
-            return res.status(400).json({
-                success: false,
-                message: 'Kolom "nama" wajib diisi!'
-            });
+        const result = await template_dokumenModel.updatetemplate_dokumen(req.params.id, data);
+        if (result.kosong) {
+            return res.status(400).json({ success: false, message: 'Tidak ada data yang diubah.' });
         }
-
-        const result = await template_dokumenModel.updatetemplate_dokumen(id, data);
-
-        if (result.affectedRows === 0) {
-            return res.status(404).json({
-                success: false,
-                message: `Proyek dengan ID ${id} tidak ditemukan.`
-            });
-        }
-
-        res.status(200).json({
-            success: true,
-            message: 'Data proyek berhasil diperbarui.',
-            data: template_dokumens
-        });
+        if (result.affectedRows === 0) return tidakAda(res, req.params.id);
+        res.status(200).json({ success: true, message: 'Data berhasil diperbarui.' });
     } catch (error) {
-        console.error('Error updatetemplate_dokumen:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: error.message
-        });
+        gagal(res, error);
     }
 };
 
-// ==========================================
-// 5. Menghapus proyek (DELETE)
-// ==========================================
 const deletetemplate_dokumen = async (req, res) => {
     try {
-        const { id } = req.params;
-        const result = await template_dokumenModel.deletetemplate_dokumen(id);
-
-        if (result.affectedRows === 0) {
-            return res.status(404).json({
-                success: false,
-                message: `Proyek dengan ID ${id} tidak ditemukan.`
-            });
-        }
-
-        res.status(200).json({
-            success: true,
-            message: 'Proyek berhasil dihapus.'
-        });
+        const result = await template_dokumenModel.deletetemplate_dokumen(req.params.id);
+        if (result.affectedRows === 0) return tidakAda(res, req.params.id);
+        res.status(200).json({ success: true, message: 'Data berhasil dihapus.' });
     } catch (error) {
-        console.error('Error deletetemplate_dokumen:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: error.message
-        });
+        gagal(res, error);
     }
 };
 
-module.exports = {
-    getAlltemplate_dokumens,
-    gettemplate_dokumenById,
-    createtemplate_dokumen,
-    updatetemplate_dokumen,
-    deletetemplate_dokumen
-};
+module.exports = { getAlltemplate_dokumens, gettemplate_dokumenById, createtemplate_dokumen, updatetemplate_dokumen, deletetemplate_dokumen };

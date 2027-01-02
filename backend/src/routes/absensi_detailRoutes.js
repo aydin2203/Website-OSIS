@@ -4,10 +4,10 @@ const absensi_detailController = require('../controllers/absensi_detailControlle
 const { verifyToken, authorizeRoles } = require('../middleware/authMiddleware');
 
 // GET /api/absensi_details - Mengambil semua proyek
-router.get('/', absensi_detailController.getAllabsensi_details);
+router.get('/', verifyToken, authorizeRoles('admin', 'anggota', 'pembina'), absensi_detailController.getAllabsensi_details);
 
 // GET /api/absensi_details/:id - Mengambil satu proyek berdasarkan ID
-router.get('/:id', absensi_detailController.getabsensi_detailById);
+router.get('/:id', verifyToken, authorizeRoles('admin', 'anggota', 'pembina'), absensi_detailController.getabsensi_detailById);
 
 // POST /api/absensi_details - Menambahkan proyek baru
 router.post('/', verifyToken, authorizeRoles('admin'), absensi_detailController.createabsensi_detail);

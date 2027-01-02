@@ -4,13 +4,13 @@ const masukan_anggotaController = require('../controllers/masukan_anggotaControl
 const { verifyToken, authorizeRoles } = require('../middleware/authMiddleware');
 
 // GET /api/masukan_anggotas - Mengambil semua proyek
-router.get('/', masukan_anggotaController.getAllmasukan_anggotas);
+router.get('/', verifyToken, authorizeRoles('admin'), masukan_anggotaController.getAllmasukan_anggotas);
 
 // GET /api/masukan_anggotas/:id - Mengambil satu proyek berdasarkan ID
-router.get('/:id', masukan_anggotaController.getmasukan_anggotaById);
+router.get('/:id', verifyToken, authorizeRoles('admin'), masukan_anggotaController.getmasukan_anggotaById);
 
 // POST /api/masukan_anggotas - Menambahkan proyek baru
-router.post('/', verifyToken, authorizeRoles('admin'), masukan_anggotaController.createmasukan_anggota);
+router.post('/', verifyToken, authorizeRoles('anggota', 'admin'), masukan_anggotaController.createmasukan_anggota);
 
 // PUT /api/masukan_anggotas/:id - Memperbarui proyek berdasarkan ID
 router.put('/:id', verifyToken, authorizeRoles('admin'), masukan_anggotaController.updatemasukan_anggota);

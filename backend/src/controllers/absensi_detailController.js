@@ -1,164 +1,83 @@
 const absensi_detailModel = require('../models/absensi_detailModel');
 
-// ==========================================
-// 1. Mengambil semua proyek (GET ALL)
-// ==========================================
+const filterAkses = (req) => (req.user.peran === 'anggota' ? { user_id: req.user.id } : {});
+
+const bolehLihat = (req, row) => Object.entries(filterAkses(req)).every(([k, v]) => row[k] === v);
+
+const gagal = (res, error) => {
+    console.error('Error absensi_detail:', error.message);
+    if (error.code === 'ER_DUP_ENTRY') {
+        return res.status(409).json({ success: false, message: 'Data sudah ada.' });
+    }
+    if (error.code === 'ER_ROW_IS_REFERENCED_2') {
+        return res.status(409).json({ success: false, message: 'Data masih dipakai di tabel lain.' });
+    }
+    if (error.sqlState && ['22', '23', 'HY'].includes(error.sqlState.slice(0, 2))) {
+        return res.status(400).json({ success: false, message: 'Isian tidak valid, periksa kembali datanya.' });
+    }
+    return res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server.' });
+};
+
+const tidakAda = (res, id) => res.status(404).json({ success: false, message: `Data dengan ID ${id} tidak ditemukan.` });
+
 const getAllabsensi_details = async (req, res) => {
     try {
-        const absensi_details = await absensi_detailModel.getAllabsensi_details();
-
-        res.status(200).json({
-            success: true,
-            message: 'Berhasil mengambil semua data proyek.',
-            total: absensi_details.length,
-            data: absensi_details
-        });
+        const data = await absensi_detailModel.getAllabsensi_details(filterAkses(req));
+        res.status(200).json({ success: true, total: data.length, data });
     } catch (error) {
-        console.error('Error getAllabsensi_details:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: error.message
-        });
+        gagal(res, error);
     }
 };
 
-// ==========================================
-// 2. Mengambil satu proyek berdasarkan ID (GET BY ID)
-// ==========================================
 const getabsensi_detailById = async (req, res) => {
     try {
-        const { id } = req.params;
-        const absensi_detail = await absensi_detailModel.getabsensi_detailById(id);
-
-        if (!absensi_detail) {
-            return res.status(404).json({
-                success: false,
-                message: `Proyek dengan ID ${id} tidak ditemukan.`
-            });
-        }
-
-        res.status(200).json({
-            success: true,
-            message: 'Berhasil mengambil data proyek.',
-            data: absensi_detail
-        });
+        const data = await absensi_detailModel.getabsensi_detailById(req.params.id);
+        if (!data || !bolehLihat(req, data)) return tidakAda(res, req.params.id);
+        res.status(200).json({ success: true, data });
     } catch (error) {
-        console.error('Error getabsensi_detailById:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: error.message
-        });
+        gagal(res, error);
     }
 };
 
-// ==========================================
-// 3. Menambahkan proyek baru (CREATE / POST)
-// ==========================================
 const createabsensi_detail = async (req, res) => {
     try {
-        const data = req.body;
+        const data = { ...req.body };
 
-        // Validasi: pastikan sesi_id tidak kosong
-        if (!data.sesi_id) {
-            return res.status(400).json({
-                success: false,
-                message: 'Kolom "sesi_id" wajib diisi!'
-            });
+        const kosong = ['sesi_id', 'user_id', 'status'].filter((k) => data[k] === undefined || data[k] === null || data[k] === '');
+        if (kosong.length) {
+            return res.status(400).json({ success: false, message: `Wajib diisi: ${kosong.join(', ')}` });
         }
 
         const result = await absensi_detailModel.createabsensi_detail(data);
-
-        res.status(201).json({
-            success: true,
-            message: 'Proyek baru berhasil ditambahkan!',
-            data: { id: result.insertId }
-        });
+        res.status(201).json({ success: true, message: 'Data berhasil ditambahkan.', data: { id: result.insertId } });
     } catch (error) {
-        console.error('Error createabsensi_detail:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: error.message
-        });
+        gagal(res, error);
     }
 };
 
-// ==========================================
-// 4. Memperbarui data proyek (UPDATE / PUT)
-// ==========================================
 const updateabsensi_detail = async (req, res) => {
     try {
-        const absensi_details = await absensi_detailModel.getAllabsensi_details();
-        const { id } = req.params;
-        const data = req.body;
+        const data = { ...req.body };
 
-        // Validasi: pastikan sesi_id tidak kosong
-        if (!data.sesi_id) {
-            return res.status(400).json({
-                success: false,
-                message: 'Kolom "sesi_id" wajib diisi!'
-            });
+        const result = await absensi_detailModel.updateabsensi_detail(req.params.id, data);
+        if (result.kosong) {
+            return res.status(400).json({ success: false, message: 'Tidak ada data yang diubah.' });
         }
-
-        const result = await absensi_detailModel.updateabsensi_detail(id, data);
-
-        if (result.affectedRows === 0) {
-            return res.status(404).json({
-                success: false,
-                message: `Proyek dengan ID ${id} tidak ditemukan.`
-            });
-        }
-
-        res.status(200).json({
-            success: true,
-            message: 'Data proyek berhasil diperbarui.',
-            data: absensi_details
-        });
+        if (result.affectedRows === 0) return tidakAda(res, req.params.id);
+        res.status(200).json({ success: true, message: 'Data berhasil diperbarui.' });
     } catch (error) {
-        console.error('Error updateabsensi_detail:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: error.message
-        });
+        gagal(res, error);
     }
 };
 
-// ==========================================
-// 5. Menghapus proyek (DELETE)
-// ==========================================
 const deleteabsensi_detail = async (req, res) => {
     try {
-        const { id } = req.params;
-        const result = await absensi_detailModel.deleteabsensi_detail(id);
-
-        if (result.affectedRows === 0) {
-            return res.status(404).json({
-                success: false,
-                message: `Proyek dengan ID ${id} tidak ditemukan.`
-            });
-        }
-
-        res.status(200).json({
-            success: true,
-            message: 'Proyek berhasil dihapus.'
-        });
+        const result = await absensi_detailModel.deleteabsensi_detail(req.params.id);
+        if (result.affectedRows === 0) return tidakAda(res, req.params.id);
+        res.status(200).json({ success: true, message: 'Data berhasil dihapus.' });
     } catch (error) {
-        console.error('Error deleteabsensi_detail:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: error.message
-        });
+        gagal(res, error);
     }
 };
 
-module.exports = {
-    getAllabsensi_details,
-    getabsensi_detailById,
-    createabsensi_detail,
-    updateabsensi_detail,
-    deleteabsensi_detail
-};
+module.exports = { getAllabsensi_details, getabsensi_detailById, createabsensi_detail, updateabsensi_detail, deleteabsensi_detail };

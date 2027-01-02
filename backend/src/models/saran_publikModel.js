@@ -1,62 +1,39 @@
 const db = require('../config/db');
 
-// ==========================================
-// FUNGSI 1: Mengambil SEMUA data proyek
-// ==========================================
-const getAllsaran_publiks = async () => {
-    const [rows] = await db.query('SELECT * FROM saran_publik ORDER BY created_at DESC');
+const KOLOM = ['judul', 'nama', 'anonim', 'pesan', 'status'];
+
+// Hanya kolom yang dikenal dan dikirim yang disimpan
+const pilih = (data = {}) => Object.fromEntries(
+    KOLOM.filter((k) => data[k] !== undefined).map((k) => [k, data[k]])
+);
+
+const getAllsaran_publiks = async (filter = {}) => {
+    const kunci = Object.keys(filter);
+    const where = kunci.length ? 'WHERE ' + kunci.map((k) => `${k} = ?`).join(' AND ') : '';
+    const [rows] = await db.query(`SELECT * FROM saran_publik ${where} ORDER BY created_at DESC, id DESC`, Object.values(filter));
     return rows;
 };
 
-// ==========================================
-// FUNGSI 2: Mengambil SATU proyek berdasarkan ID
-// ==========================================
 const getsaran_publikById = async (id) => {
     const [rows] = await db.query('SELECT * FROM saran_publik WHERE id = ?', [id]);
     return rows[0];
 };
 
-// ==========================================
-// FUNGSI 3: Menambahkan proyek baru (CREATE)
-// ==========================================
 const createsaran_publik = async (data) => {
-    const { judul, nama, anonim, pesan, status } = data;
-
-    const [result] = await db.query(
-        `INSERT INTO saran_publik (judul, nama, anonim, pesan, status) 
-         VALUES (?, ?, ?, ?, ?)`,
-        [judul, nama, anonim, pesan, status]
-    );
+    const [result] = await db.query('INSERT INTO saran_publik SET ?', [pilih(data)]);
     return result;
-}; 
-// ==========================================
-// FUNGSI 4: Memperbarui data proyek (UPDATE)
-// ==========================================
-const updatesaran_publik = async (id, data) => {
-    const { judul, nama, anonim, pesan, status } = data;
-
-    const [result] = await db.query(
-        `UPDATE saran_publik SET 
-         judul = ?, nama = ?, anonim = ?, pesan = ?, status = ?
-         WHERE id = ?`,
-        [judul, nama, anonim, pesan, status, id]
-    );
-    return result;
-    
 };
 
-// ==========================================
-// FUNGSI 5: Menghapus proyek (DELETE)
-// ==========================================
+const updatesaran_publik = async (id, data) => {
+    const isi = pilih(data);
+    if (!Object.keys(isi).length) return { affectedRows: 0, kosong: true };
+    const [result] = await db.query('UPDATE saran_publik SET ? WHERE id = ?', [isi, id]);
+    return result;
+};
+
 const deletesaran_publik = async (id) => {
     const [result] = await db.query('DELETE FROM saran_publik WHERE id = ?', [id]);
     return result;
 };
 
-module.exports = {
-    getAllsaran_publiks,
-    getsaran_publikById,
-    createsaran_publik,
-    updatesaran_publik,
-    deletesaran_publik
-};
+module.exports = { getAllsaran_publiks, getsaran_publikById, createsaran_publik, updatesaran_publik, deletesaran_publik };

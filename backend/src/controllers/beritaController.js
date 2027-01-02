@@ -1,164 +1,83 @@
 const beritaModel = require('../models/beritaModel');
 
-// ==========================================
-// 1. Mengambil semua proyek (GET ALL)
-// ==========================================
+const filterAkses = (req) => (req.user ? {} : { terbit: 1 });
+
+const bolehLihat = (req, row) => Object.entries(filterAkses(req)).every(([k, v]) => row[k] === v);
+
+const gagal = (res, error) => {
+    console.error('Error berita:', error.message);
+    if (error.code === 'ER_DUP_ENTRY') {
+        return res.status(409).json({ success: false, message: 'Data sudah ada.' });
+    }
+    if (error.code === 'ER_ROW_IS_REFERENCED_2') {
+        return res.status(409).json({ success: false, message: 'Data masih dipakai di tabel lain.' });
+    }
+    if (error.sqlState && ['22', '23', 'HY'].includes(error.sqlState.slice(0, 2))) {
+        return res.status(400).json({ success: false, message: 'Isian tidak valid, periksa kembali datanya.' });
+    }
+    return res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server.' });
+};
+
+const tidakAda = (res, id) => res.status(404).json({ success: false, message: `Data dengan ID ${id} tidak ditemukan.` });
+
 const getAllberitas = async (req, res) => {
     try {
-        const beritas = await beritaModel.getAllberitas();
-
-        res.status(200).json({
-            success: true,
-            message: 'Berhasil mengambil semua data proyek.',
-            total: beritas.length,
-            data: beritas
-        });
+        const data = await beritaModel.getAllberitas(filterAkses(req));
+        res.status(200).json({ success: true, total: data.length, data });
     } catch (error) {
-        console.error('Error getAllberitas:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: error.message
-        });
+        gagal(res, error);
     }
 };
 
-// ==========================================
-// 2. Mengambil satu proyek berdasarkan ID (GET BY ID)
-// ==========================================
 const getberitaById = async (req, res) => {
     try {
-        const { id } = req.params;
-        const berita = await beritaModel.getberitaById(id);
-
-        if (!berita) {
-            return res.status(404).json({
-                success: false,
-                message: `Proyek dengan ID ${id} tidak ditemukan.`
-            });
-        }
-
-        res.status(200).json({
-            success: true,
-            message: 'Berhasil mengambil data proyek.',
-            data: berita
-        });
+        const data = await beritaModel.getberitaById(req.params.id);
+        if (!data || !bolehLihat(req, data)) return tidakAda(res, req.params.id);
+        res.status(200).json({ success: true, data });
     } catch (error) {
-        console.error('Error getberitaById:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: error.message
-        });
+        gagal(res, error);
     }
 };
 
-// ==========================================
-// 3. Menambahkan proyek baru (CREATE / POST)
-// ==========================================
 const createberita = async (req, res) => {
     try {
-        const data = req.body;
+        const data = { ...req.body };
 
-        // Validasi: pastikan judul tidak kosong
-        if (!data.judul) {
-            return res.status(400).json({
-                success: false,
-                message: 'Kolom "judul" wajib diisi!'
-            });
+        const kosong = ['judul'].filter((k) => data[k] === undefined || data[k] === null || data[k] === '');
+        if (kosong.length) {
+            return res.status(400).json({ success: false, message: `Wajib diisi: ${kosong.join(', ')}` });
         }
 
         const result = await beritaModel.createberita(data);
-
-        res.status(201).json({
-            success: true,
-            message: 'Proyek baru berhasil ditambahkan!',
-            data: { id: result.insertId }
-        });
+        res.status(201).json({ success: true, message: 'Data berhasil ditambahkan.', data: { id: result.insertId } });
     } catch (error) {
-        console.error('Error createberita:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: error.message
-        });
+        gagal(res, error);
     }
 };
 
-// ==========================================
-// 4. Memperbarui data proyek (UPDATE / PUT)
-// ==========================================
 const updateberita = async (req, res) => {
     try {
-        const beritas = await beritaModel.getAllberitas();
-        const { id } = req.params;
-        const data = req.body;
+        const data = { ...req.body };
 
-        // Validasi: pastikan judul tidak kosong
-        if (!data.judul) {
-            return res.status(400).json({
-                success: false,
-                message: 'Kolom "judul" wajib diisi!'
-            });
+        const result = await beritaModel.updateberita(req.params.id, data);
+        if (result.kosong) {
+            return res.status(400).json({ success: false, message: 'Tidak ada data yang diubah.' });
         }
-
-        const result = await beritaModel.updateberita(id, data);
-
-        if (result.affectedRows === 0) {
-            return res.status(404).json({
-                success: false,
-                message: `Proyek dengan ID ${id} tidak ditemukan.`
-            });
-        }
-
-        res.status(200).json({
-            success: true,
-            message: 'Data proyek berhasil diperbarui.',
-            data: beritas
-        });
+        if (result.affectedRows === 0) return tidakAda(res, req.params.id);
+        res.status(200).json({ success: true, message: 'Data berhasil diperbarui.' });
     } catch (error) {
-        console.error('Error updateberita:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: error.message
-        });
+        gagal(res, error);
     }
 };
 
-// ==========================================
-// 5. Menghapus proyek (DELETE)
-// ==========================================
 const deleteberita = async (req, res) => {
     try {
-        const { id } = req.params;
-        const result = await beritaModel.deleteberita(id);
-
-        if (result.affectedRows === 0) {
-            return res.status(404).json({
-                success: false,
-                message: `Proyek dengan ID ${id} tidak ditemukan.`
-            });
-        }
-
-        res.status(200).json({
-            success: true,
-            message: 'Proyek berhasil dihapus.'
-        });
+        const result = await beritaModel.deleteberita(req.params.id);
+        if (result.affectedRows === 0) return tidakAda(res, req.params.id);
+        res.status(200).json({ success: true, message: 'Data berhasil dihapus.' });
     } catch (error) {
-        console.error('Error deleteberita:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: error.message
-        });
+        gagal(res, error);
     }
 };
 
-module.exports = {
-    getAllberitas,
-    getberitaById,
-    createberita,
-    updateberita,
-    deleteberita
-};
+module.exports = { getAllberitas, getberitaById, createberita, updateberita, deleteberita };

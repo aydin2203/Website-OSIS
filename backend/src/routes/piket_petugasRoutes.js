@@ -4,10 +4,10 @@ const piket_petugasController = require('../controllers/piket_petugasController'
 const { verifyToken, authorizeRoles } = require('../middleware/authMiddleware');
 
 // GET /api/piket_petugass - Mengambil semua proyek
-router.get('/', piket_petugasController.getAllpiket_petugass);
+router.get('/', verifyToken, authorizeRoles('admin', 'anggota', 'pembina'), piket_petugasController.getAllpiket_petugass);
 
 // GET /api/piket_petugass/:id - Mengambil satu proyek berdasarkan ID
-router.get('/:id', piket_petugasController.getpiket_petugasById);
+router.get('/:id', verifyToken, authorizeRoles('admin', 'anggota', 'pembina'), piket_petugasController.getpiket_petugasById);
 
 // POST /api/piket_petugass - Menambahkan proyek baru
 router.post('/', verifyToken, authorizeRoles('admin'), piket_petugasController.createpiket_petugas);

@@ -1,13 +1,13 @@
 const express = require('express');
 const router = express.Router();
 const beritaController = require('../controllers/beritaController');
-const { verifyToken, authorizeRoles } = require('../middleware/authMiddleware');
+const { verifyToken, optionalAuth, authorizeRoles } = require('../middleware/authMiddleware');
 
 // GET /api/beritas - Mengambil semua proyek
-router.get('/', beritaController.getAllberitas);
+router.get('/', optionalAuth, beritaController.getAllberitas);
 
 // GET /api/beritas/:id - Mengambil satu proyek berdasarkan ID
-router.get('/:id', beritaController.getberitaById);
+router.get('/:id', optionalAuth, beritaController.getberitaById);
 
 // POST /api/beritas - Menambahkan proyek baru
 router.post('/', verifyToken, authorizeRoles('admin'), beritaController.createberita);

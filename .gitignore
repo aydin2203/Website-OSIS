@@ -1,2 +1,31 @@
-node_modules
+# Dependensi
+node_modules/
+
+# Rahasia (password database, JWT_SECRET, API key)
 .env
+.env.*
+!.env.example
+
+# Contoh dokumen OSIS (hanya petunjuknya yang ikut)
+backend/src/services/contoh/*
+!backend/src/services/contoh/BACA.txt
+
+# File unggahan pengguna
+backend/src/uploads/
+
+# Backup database
+*.dump
+backup/
+*.sql.gz
+
+# Hasil build frontend
+dist/
+build/
+
+# Log
+*.log
+
+# File editor dan sistem
+.vscode/
+.DS_Store
+Thumbs.db

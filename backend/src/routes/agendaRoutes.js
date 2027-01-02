@@ -1,13 +1,13 @@
 const express = require('express');
 const router = express.Router();
 const agendaController = require('../controllers/agendaController');
-const { verifyToken, authorizeRoles } = require('../middleware/authMiddleware');
+const { verifyToken, optionalAuth, authorizeRoles } = require('../middleware/authMiddleware');
 
 // GET /api/agendas - Mengambil semua proyek
-router.get('/', agendaController.getAllagendas);
+router.get('/', optionalAuth, agendaController.getAllagendas);
 
 // GET /api/agendas/:id - Mengambil satu proyek berdasarkan ID
-router.get('/:id', agendaController.getagendaById);
+router.get('/:id', optionalAuth, agendaController.getagendaById);
 
 // POST /api/agendas - Menambahkan proyek baru
 router.post('/', verifyToken, authorizeRoles('admin'), agendaController.createagenda);

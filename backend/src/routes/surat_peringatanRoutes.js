@@ -4,10 +4,10 @@ const surat_peringatanController = require('../controllers/surat_peringatanContr
 const { verifyToken, authorizeRoles } = require('../middleware/authMiddleware');
 
 // GET /api/surat_peringatans - Mengambil semua proyek
-router.get('/', surat_peringatanController.getAllsurat_peringatans);
+router.get('/', verifyToken, authorizeRoles('admin', 'pembina'), surat_peringatanController.getAllsurat_peringatans);
 
 // GET /api/surat_peringatans/:id - Mengambil satu proyek berdasarkan ID
-router.get('/:id', surat_peringatanController.getsurat_peringatanById);
+router.get('/:id', verifyToken, authorizeRoles('admin', 'pembina'), surat_peringatanController.getsurat_peringatanById);
 
 // POST /api/surat_peringatans - Menambahkan proyek baru
 router.post('/', verifyToken, authorizeRoles('admin'), surat_peringatanController.createsurat_peringatan);

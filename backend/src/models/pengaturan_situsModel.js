@@ -1,62 +1,39 @@
 const db = require('../config/db');
 
-// ==========================================
-// FUNGSI 1: Mengambil SEMUA data proyek
-// ==========================================
-const getAllpengaturan_situss = async () => {
-    const [rows] = await db.query('SELECT * FROM pengaturan_situs ORDER BY created_at DESC');
+const KOLOM = ['bagian', 'kunci', 'nilai', 'urutan'];
+
+// Hanya kolom yang dikenal dan dikirim yang disimpan
+const pilih = (data = {}) => Object.fromEntries(
+    KOLOM.filter((k) => data[k] !== undefined).map((k) => [k, data[k]])
+);
+
+const getAllpengaturan_situss = async (filter = {}) => {
+    const kunci = Object.keys(filter);
+    const where = kunci.length ? 'WHERE ' + kunci.map((k) => `${k} = ?`).join(' AND ') : '';
+    const [rows] = await db.query(`SELECT * FROM pengaturan_situs ${where} ORDER BY id DESC`, Object.values(filter));
     return rows;
 };
 
-// ==========================================
-// FUNGSI 2: Mengambil SATU proyek berdasarkan ID
-// ==========================================
 const getpengaturan_situsById = async (id) => {
     const [rows] = await db.query('SELECT * FROM pengaturan_situs WHERE id = ?', [id]);
     return rows[0];
 };
 
-// ==========================================
-// FUNGSI 3: Menambahkan proyek baru (CREATE)
-// ==========================================
 const createpengaturan_situs = async (data) => {
-    const { bagian, kunci, nilai, urutan } = data;
-
-    const [result] = await db.query(
-        `INSERT INTO pengaturan_situs (bagian, kunci, nilai, urutan) 
-         VALUES (?, ?, ?, ?)`,
-        [bagian, kunci, nilai, urutan]
-    );
+    const [result] = await db.query('INSERT INTO pengaturan_situs SET ?', [pilih(data)]);
     return result;
-}; 
-// ==========================================
-// FUNGSI 4: Memperbarui data proyek (UPDATE)
-// ==========================================
-const updatepengaturan_situs = async (id, data) => {
-    const { bagian, kunci, nilai, urutan } = data;
-
-    const [result] = await db.query(
-        `UPDATE pengaturan_situs SET 
-         bagian = ?, kunci = ?, nilai = ?, urutan = ? 
-         WHERE id = ?`,
-        [bagian, kunci, nilai, urutan, id]
-    );
-    return result;
-    
 };
 
-// ==========================================
-// FUNGSI 5: Menghapus proyek (DELETE)
-// ==========================================
+const updatepengaturan_situs = async (id, data) => {
+    const isi = pilih(data);
+    if (!Object.keys(isi).length) return { affectedRows: 0, kosong: true };
+    const [result] = await db.query('UPDATE pengaturan_situs SET ? WHERE id = ?', [isi, id]);
+    return result;
+};
+
 const deletepengaturan_situs = async (id) => {
     const [result] = await db.query('DELETE FROM pengaturan_situs WHERE id = ?', [id]);
     return result;
 };
 
-module.exports = {
-    getAllpengaturan_situss,
-    getpengaturan_situsById,
-    createpengaturan_situs,
-    updatepengaturan_situs,
-    deletepengaturan_situs
-};
+module.exports = { getAllpengaturan_situss, getpengaturan_situsById, createpengaturan_situs, updatepengaturan_situs, deletepengaturan_situs };

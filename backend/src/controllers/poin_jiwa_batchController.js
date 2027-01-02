@@ -1,164 +1,83 @@
 const poin_jiwa_batchModel = require('../models/poin_jiwa_batchModel');
 
-// ==========================================
-// 1. Mengambil semua proyek (GET ALL)
-// ==========================================
+const filterAkses = (req) => ({});
+
+const bolehLihat = (req, row) => Object.entries(filterAkses(req)).every(([k, v]) => row[k] === v);
+
+const gagal = (res, error) => {
+    console.error('Error poin_jiwa_batch:', error.message);
+    if (error.code === 'ER_DUP_ENTRY') {
+        return res.status(409).json({ success: false, message: 'Data sudah ada.' });
+    }
+    if (error.code === 'ER_ROW_IS_REFERENCED_2') {
+        return res.status(409).json({ success: false, message: 'Data masih dipakai di tabel lain.' });
+    }
+    if (error.sqlState && ['22', '23', 'HY'].includes(error.sqlState.slice(0, 2))) {
+        return res.status(400).json({ success: false, message: 'Isian tidak valid, periksa kembali datanya.' });
+    }
+    return res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server.' });
+};
+
+const tidakAda = (res, id) => res.status(404).json({ success: false, message: `Data dengan ID ${id} tidak ditemukan.` });
+
 const getAllpoin_jiwa_batchs = async (req, res) => {
     try {
-        const poin_jiwa_batchs = await poin_jiwa_batchModel.getAllpoin_jiwa_batchs();
-
-        res.status(200).json({
-            success: true,
-            message: 'Berhasil mengambil semua data proyek.',
-            total: poin_jiwa_batchs.length,
-            data: poin_jiwa_batchs
-        });
+        const data = await poin_jiwa_batchModel.getAllpoin_jiwa_batchs(filterAkses(req));
+        res.status(200).json({ success: true, total: data.length, data });
     } catch (error) {
-        console.error('Error getAllpoin_jiwa_batchs:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: error.message
-        });
+        gagal(res, error);
     }
 };
 
-// ==========================================
-// 2. Mengambil satu proyek berdasarkan ID (GET BY ID)
-// ==========================================
 const getpoin_jiwa_batchById = async (req, res) => {
     try {
-        const { id } = req.params;
-        const poin_jiwa_batch = await poin_jiwa_batchModel.getpoin_jiwa_batchById(id);
-
-        if (!poin_jiwa_batch) {
-            return res.status(404).json({
-                success: false,
-                message: `Proyek dengan ID ${id} tidak ditemukan.`
-            });
-        }
-
-        res.status(200).json({
-            success: true,
-            message: 'Berhasil mengambil data proyek.',
-            data: poin_jiwa_batch
-        });
+        const data = await poin_jiwa_batchModel.getpoin_jiwa_batchById(req.params.id);
+        if (!data || !bolehLihat(req, data)) return tidakAda(res, req.params.id);
+        res.status(200).json({ success: true, data });
     } catch (error) {
-        console.error('Error getpoin_jiwa_batchById:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: error.message
-        });
+        gagal(res, error);
     }
 };
 
-// ==========================================
-// 3. Menambahkan proyek baru (CREATE / POST)
-// ==========================================
 const createpoin_jiwa_batch = async (req, res) => {
     try {
-        const data = req.body;
+        const data = { ...req.body };
 
-        // Validasi: pastikan kode tidak kosong
-        if (!data.kode) {
-            return res.status(400).json({
-                success: false,
-                message: 'Kolom "kode" wajib diisi!'
-            });
+        const kosong = ['kode'].filter((k) => data[k] === undefined || data[k] === null || data[k] === '');
+        if (kosong.length) {
+            return res.status(400).json({ success: false, message: `Wajib diisi: ${kosong.join(', ')}` });
         }
 
         const result = await poin_jiwa_batchModel.createpoin_jiwa_batch(data);
-
-        res.status(201).json({
-            success: true,
-            message: 'Proyek baru berhasil ditambahkan!',
-            data: { id: result.insertId }
-        });
+        res.status(201).json({ success: true, message: 'Data berhasil ditambahkan.', data: { id: result.insertId } });
     } catch (error) {
-        console.error('Error createpoin_jiwa_batch:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: error.message
-        });
+        gagal(res, error);
     }
 };
 
-// ==========================================
-// 4. Memperbarui data proyek (UPDATE / PUT)
-// ==========================================
 const updatepoin_jiwa_batch = async (req, res) => {
     try {
-        const poin_jiwa_batchs = await poin_jiwa_batchModel.getAllpoin_jiwa_batchs();
-        const { id } = req.params;
-        const data = req.body;
+        const data = { ...req.body };
 
-        // Validasi: pastikan kode tidak kosong
-        if (!data.kode) {
-            return res.status(400).json({
-                success: false,
-                message: 'Kolom "kode" wajib diisi!'
-            });
+        const result = await poin_jiwa_batchModel.updatepoin_jiwa_batch(req.params.id, data);
+        if (result.kosong) {
+            return res.status(400).json({ success: false, message: 'Tidak ada data yang diubah.' });
         }
-
-        const result = await poin_jiwa_batchModel.updatepoin_jiwa_batch(id, data);
-
-        if (result.affectedRows === 0) {
-            return res.status(404).json({
-                success: false,
-                message: `Proyek dengan ID ${id} tidak ditemukan.`
-            });
-        }
-
-        res.status(200).json({
-            success: true,
-            message: 'Data proyek berhasil diperbarui.',
-            data: poin_jiwa_batchs
-        });
+        if (result.affectedRows === 0) return tidakAda(res, req.params.id);
+        res.status(200).json({ success: true, message: 'Data berhasil diperbarui.' });
     } catch (error) {
-        console.error('Error updatepoin_jiwa_batch:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: error.message
-        });
+        gagal(res, error);
     }
 };
 
-// ==========================================
-// 5. Menghapus proyek (DELETE)
-// ==========================================
 const deletepoin_jiwa_batch = async (req, res) => {
     try {
-        const { id } = req.params;
-        const result = await poin_jiwa_batchModel.deletepoin_jiwa_batch(id);
-
-        if (result.affectedRows === 0) {
-            return res.status(404).json({
-                success: false,
-                message: `Proyek dengan ID ${id} tidak ditemukan.`
-            });
-        }
-
-        res.status(200).json({
-            success: true,
-            message: 'Proyek berhasil dihapus.'
-        });
+        const result = await poin_jiwa_batchModel.deletepoin_jiwa_batch(req.params.id);
+        if (result.affectedRows === 0) return tidakAda(res, req.params.id);
+        res.status(200).json({ success: true, message: 'Data berhasil dihapus.' });
     } catch (error) {
-        console.error('Error deletepoin_jiwa_batch:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: error.message
-        });
+        gagal(res, error);
     }
 };
 
-module.exports = {
-    getAllpoin_jiwa_batchs,
-    getpoin_jiwa_batchById,
-    createpoin_jiwa_batch,
-    updatepoin_jiwa_batch,
-    deletepoin_jiwa_batch
-};
+module.exports = { getAllpoin_jiwa_batchs, getpoin_jiwa_batchById, createpoin_jiwa_batch, updatepoin_jiwa_batch, deletepoin_jiwa_batch };

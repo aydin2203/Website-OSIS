@@ -2,7 +2,8 @@ const express = require('express')
 const cors = require('cors')
 const dotenv = require('dotenv')
 
-dotenv.config();
+// .env berada di folder src, jadi path-nya ditulis jelas
+dotenv.config({ path: require('path').join(__dirname, '.env') });
 
 const db = require('./config/db')
 const app = express();
@@ -11,6 +12,7 @@ const PORT = process.env.PORT
 app.use(cors());
 app.use(express.json());
 
+const pengaturan_situsRoutes = require('./routes/pengaturan_situsRoutes');
 const authRoutes = require('./routes/authRoutes');
 const periodeRoutes = require('./routes/periodeRoutes');
 const divisiRoutes = require('./routes/divisiRoutes');
@@ -69,6 +71,16 @@ app.use('/api/template_dokumen', template_dokumenRoutes);
 app.use('/api/tugas', tugasRoutes);
 app.use('/api/tugas_penerima', tugas_penerimaRoutes);
 
+
+app.use('/api/pengaturan_situs', pengaturan_situsRoutes);
+
+// Alamat tidak ditemukan dan error yang tidak tertangani
+app.use((req, res) => res.status(404).json({ success: false, message: 'Endpoint tidak ditemukan.' }));
+app.use((err, req, res, next) => {
+    console.error(err.message);
+    const status = err.status || 500;
+    res.status(status).json({ success: false, message: status < 500 ? 'Permintaan tidak valid.' : 'Terjadi kesalahan pada server.' });
+});
 
 app.listen(PORT, () => {
     console.log(`=========================================`)

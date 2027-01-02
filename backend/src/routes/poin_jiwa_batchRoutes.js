@@ -4,10 +4,10 @@ const poin_jiwa_batchController = require('../controllers/poin_jiwa_batchControl
 const { verifyToken, authorizeRoles } = require('../middleware/authMiddleware');
 
 // GET /api/poin_jiwa_batchs - Mengambil semua proyek
-router.get('/', poin_jiwa_batchController.getAllpoin_jiwa_batchs);
+router.get('/', verifyToken, authorizeRoles('admin', 'anggota'), poin_jiwa_batchController.getAllpoin_jiwa_batchs);
 
 // GET /api/poin_jiwa_batchs/:id - Mengambil satu proyek berdasarkan ID
-router.get('/:id', poin_jiwa_batchController.getpoin_jiwa_batchById);
+router.get('/:id', verifyToken, authorizeRoles('admin', 'anggota'), poin_jiwa_batchController.getpoin_jiwa_batchById);
 
 // POST /api/poin_jiwa_batchs - Menambahkan proyek baru
 router.post('/', verifyToken, authorizeRoles('admin'), poin_jiwa_batchController.createpoin_jiwa_batch);

@@ -1,62 +1,39 @@
 const db = require('../config/db');
 
-// ==========================================
-// FUNGSI 1: Mengambil SEMUA data proyek
-// ==========================================
-const getAllkepengurusans = async () => {
-    const [rows] = await db.query('SELECT * FROM kepengurusan ORDER BY created_at DESC');
+const KOLOM = ['user_id', 'periode_id', 'divisi_id', 'jabatan', 'urutan'];
+
+// Hanya kolom yang dikenal dan dikirim yang disimpan
+const pilih = (data = {}) => Object.fromEntries(
+    KOLOM.filter((k) => data[k] !== undefined).map((k) => [k, data[k]])
+);
+
+const getAllkepengurusans = async (filter = {}) => {
+    const kunci = Object.keys(filter);
+    const where = kunci.length ? 'WHERE ' + kunci.map((k) => `${k} = ?`).join(' AND ') : '';
+    const [rows] = await db.query(`SELECT * FROM kepengurusan ${where} ORDER BY created_at DESC, id DESC`, Object.values(filter));
     return rows;
 };
 
-// ==========================================
-// FUNGSI 2: Mengambil SATU proyek berdasarkan ID
-// ==========================================
 const getkepengurusanById = async (id) => {
     const [rows] = await db.query('SELECT * FROM kepengurusan WHERE id = ?', [id]);
     return rows[0];
 };
 
-// ==========================================
-// FUNGSI 3: Menambahkan proyek baru (CREATE)
-// ==========================================
 const createkepengurusan = async (data) => {
-    const { user_id, periode_id, divisi_id, jabatan, urutan } = data;
-
-    const [result] = await db.query(
-        `INSERT INTO kepengurusan (user_id, periode_id, divisi_id, jabatan, urutan) 
-         VALUES (?, ?, ?, ?, ?)`,
-        [user_id, periode_id, divisi_id, jabatan, urutan]
-    );
+    const [result] = await db.query('INSERT INTO kepengurusan SET ?', [pilih(data)]);
     return result;
-}; 
-// ==========================================
-// FUNGSI 4: Memperbarui data proyek (UPDATE)
-// ==========================================
-const updatekepengurusan = async (id, data) => {
-    const { user_id, periode_id, divisi_id, jabatan, urutan } = data;
-
-    const [result] = await db.query(
-        `UPDATE kepengurusan SET 
-         user_id = ?, periode_id = ?, divisi_id = ?, jabatan = ?, urutan = ? 
-         WHERE id = ?`,
-        [user_id, periode_id, divisi_id, jabatan, urutan, id]
-    );
-    return result;
-    
 };
 
-// ==========================================
-// FUNGSI 5: Menghapus proyek (DELETE)
-// ==========================================
+const updatekepengurusan = async (id, data) => {
+    const isi = pilih(data);
+    if (!Object.keys(isi).length) return { affectedRows: 0, kosong: true };
+    const [result] = await db.query('UPDATE kepengurusan SET ? WHERE id = ?', [isi, id]);
+    return result;
+};
+
 const deletekepengurusan = async (id) => {
     const [result] = await db.query('DELETE FROM kepengurusan WHERE id = ?', [id]);
     return result;
 };
 
-module.exports = {
-    getAllkepengurusans,
-    getkepengurusanById,
-    createkepengurusan,
-    updatekepengurusan,
-    deletekepengurusan
-};
+module.exports = { getAllkepengurusans, getkepengurusanById, createkepengurusan, updatekepengurusan, deletekepengurusan };

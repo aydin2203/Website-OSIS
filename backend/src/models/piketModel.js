@@ -1,62 +1,39 @@
 const db = require('../config/db');
 
-// ==========================================
-// FUNGSI 1: Mengambil SEMUA data proyek
-// ==========================================
-const getAllpikets = async () => {
-    const [rows] = await db.query('SELECT * FROM piket ORDER BY created_at DESC');
+const KOLOM = ['tanggal', 'jam_mulai', 'jam_selesai'];
+
+// Hanya kolom yang dikenal dan dikirim yang disimpan
+const pilih = (data = {}) => Object.fromEntries(
+    KOLOM.filter((k) => data[k] !== undefined).map((k) => [k, data[k]])
+);
+
+const getAllpikets = async (filter = {}) => {
+    const kunci = Object.keys(filter);
+    const where = kunci.length ? 'WHERE ' + kunci.map((k) => `${k} = ?`).join(' AND ') : '';
+    const [rows] = await db.query(`SELECT * FROM piket ${where} ORDER BY created_at DESC, id DESC`, Object.values(filter));
     return rows;
 };
 
-// ==========================================
-// FUNGSI 2: Mengambil SATU proyek berdasarkan ID
-// ==========================================
 const getpiketById = async (id) => {
     const [rows] = await db.query('SELECT * FROM piket WHERE id = ?', [id]);
     return rows[0];
 };
 
-// ==========================================
-// FUNGSI 3: Menambahkan proyek baru (CREATE)
-// ==========================================
 const createpiket = async (data) => {
-    const { tanggal, jam_mulai, jam_selesai } = data;
-
-    const [result] = await db.query(
-        `INSERT INTO piket (tanggal, jam_mulai, jam_selesai) 
-         VALUES (?, ?, ?)`,
-        [tanggal, jam_mulai, jam_selesai]
-    );
+    const [result] = await db.query('INSERT INTO piket SET ?', [pilih(data)]);
     return result;
-}; 
-// ==========================================
-// FUNGSI 4: Memperbarui data proyek (UPDATE)
-// ==========================================
-const updatepiket = async (id, data) => {
-    const { tanggal, jam_mulai, jam_selesai } = data;
-
-    const [result] = await db.query(
-        `UPDATE piket SET 
-         tanggal = ?, jam_mulai = ?, jam_selesai = ? 
-         WHERE id = ?`,
-        [tanggal, jam_mulai, jam_selesai, id]
-    );
-    return result;
-    
 };
 
-// ==========================================
-// FUNGSI 5: Menghapus proyek (DELETE)
-// ==========================================
+const updatepiket = async (id, data) => {
+    const isi = pilih(data);
+    if (!Object.keys(isi).length) return { affectedRows: 0, kosong: true };
+    const [result] = await db.query('UPDATE piket SET ? WHERE id = ?', [isi, id]);
+    return result;
+};
+
 const deletepiket = async (id) => {
     const [result] = await db.query('DELETE FROM piket WHERE id = ?', [id]);
     return result;
 };
 
-module.exports = {
-    getAllpikets,
-    getpiketById,
-    createpiket,
-    updatepiket,
-    deletepiket
-};
+module.exports = { getAllpikets, getpiketById, createpiket, updatepiket, deletepiket };

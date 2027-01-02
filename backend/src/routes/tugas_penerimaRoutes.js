@@ -4,10 +4,10 @@ const tugas_penerimaController = require('../controllers/tugas_penerimaControlle
 const { verifyToken, authorizeRoles } = require('../middleware/authMiddleware');
 
 // GET /api/tugas_penerimas - Mengambil semua proyek
-router.get('/', tugas_penerimaController.getAlltugas_penerimas);
+router.get('/', verifyToken, authorizeRoles('admin', 'anggota', 'pembina'), tugas_penerimaController.getAlltugas_penerimas);
 
 // GET /api/tugas_penerimas/:id - Mengambil satu proyek berdasarkan ID
-router.get('/:id', tugas_penerimaController.gettugas_penerimaById);
+router.get('/:id', verifyToken, authorizeRoles('admin', 'anggota', 'pembina'), tugas_penerimaController.gettugas_penerimaById);
 
 // POST /api/tugas_penerimas - Menambahkan proyek baru
 router.post('/', verifyToken, authorizeRoles('admin'), tugas_penerimaController.createtugas_penerima);

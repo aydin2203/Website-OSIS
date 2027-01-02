@@ -36,6 +36,10 @@ const verifyToken = async (req, res, next) => {
             })
         }
 
+        if (user.status !== 'aktif') {
+            return res.status(403).json({ success: false, message: 'Akun tidak aktif.' });
+        }
+
         req.user = user;
         next();
     } catch (error) {
@@ -45,6 +49,10 @@ const verifyToken = async (req, res, next) => {
         })
     }
 }
+
+// Untuk endpoint publik: tanpa token tetap lanjut, dengan token dikenali
+const optionalAuth = (req, res, next) =>
+    req.headers['authorization'] ? verifyToken(req, res, next) : next();
 
 const authorizeRoles = (...allowedRoles) => {
     return (req, res, next) => {
@@ -60,5 +68,6 @@ const authorizeRoles = (...allowedRoles) => {
 
 module.exports = {
     verifyToken,
+    optionalAuth,
     authorizeRoles
 }

@@ -1,164 +1,118 @@
 const dokumenModel = require('../models/dokumenModel');
+const { buatDraf } = require('../services/aiService');
 
-// ==========================================
-// 1. Mengambil semua proyek (GET ALL)
-// ==========================================
+const filterAkses = (req) => ({});
+
+const bolehLihat = (req, row) => Object.entries(filterAkses(req)).every(([k, v]) => row[k] === v);
+
+const gagal = (res, error) => {
+    console.error('Error dokumen:', error.message);
+    if (error.code === 'ER_DUP_ENTRY') {
+        return res.status(409).json({ success: false, message: 'Data sudah ada.' });
+    }
+    if (error.code === 'ER_ROW_IS_REFERENCED_2') {
+        return res.status(409).json({ success: false, message: 'Data masih dipakai di tabel lain.' });
+    }
+    if (error.sqlState && ['22', '23', 'HY'].includes(error.sqlState.slice(0, 2))) {
+        return res.status(400).json({ success: false, message: 'Isian tidak valid, periksa kembali datanya.' });
+    }
+    return res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server.' });
+};
+
+const tidakAda = (res, id) => res.status(404).json({ success: false, message: `Data dengan ID ${id} tidak ditemukan.` });
+
 const getAlldokumens = async (req, res) => {
     try {
-        const dokumens = await dokumenModel.getAlldokumens();
-
-        res.status(200).json({
-            success: true,
-            message: 'Berhasil mengambil semua data proyek.',
-            total: dokumens.length,
-            data: dokumens
-        });
+        const data = await dokumenModel.getAlldokumens(filterAkses(req));
+        res.status(200).json({ success: true, total: data.length, data });
     } catch (error) {
-        console.error('Error getAlldokumens:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: error.message
-        });
+        gagal(res, error);
     }
 };
 
-// ==========================================
-// 2. Mengambil satu proyek berdasarkan ID (GET BY ID)
-// ==========================================
 const getdokumenById = async (req, res) => {
     try {
-        const { id } = req.params;
-        const dokumen = await dokumenModel.getdokumenById(id);
-
-        if (!dokumen) {
-            return res.status(404).json({
-                success: false,
-                message: `Proyek dengan ID ${id} tidak ditemukan.`
-            });
-        }
-
-        res.status(200).json({
-            success: true,
-            message: 'Berhasil mengambil data proyek.',
-            data: dokumen
-        });
+        const data = await dokumenModel.getdokumenById(req.params.id);
+        if (!data || !bolehLihat(req, data)) return tidakAda(res, req.params.id);
+        res.status(200).json({ success: true, data });
     } catch (error) {
-        console.error('Error getdokumenById:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: error.message
-        });
+        gagal(res, error);
     }
 };
 
-// ==========================================
-// 3. Menambahkan proyek baru (CREATE / POST)
-// ==========================================
 const createdokumen = async (req, res) => {
     try {
-        const data = req.body;
+        const data = { ...req.body };
+        data.dibuat_oleh = req.user.id;
 
-        // Validasi: pastikan judul tidak kosong
-        if (!data.judul) {
-            return res.status(400).json({
-                success: false,
-                message: 'Kolom "judul" wajib diisi!'
-            });
+        const kosong = ['jenis', 'judul'].filter((k) => data[k] === undefined || data[k] === null || data[k] === '');
+        if (kosong.length) {
+            return res.status(400).json({ success: false, message: `Wajib diisi: ${kosong.join(', ')}` });
         }
 
         const result = await dokumenModel.createdokumen(data);
-
-        res.status(201).json({
-            success: true,
-            message: 'Proyek baru berhasil ditambahkan!',
-            data: { id: result.insertId }
-        });
+        res.status(201).json({ success: true, message: 'Data berhasil ditambahkan.', data: { id: result.insertId } });
     } catch (error) {
-        console.error('Error createdokumen:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: error.message
-        });
+        gagal(res, error);
     }
 };
 
-// ==========================================
-// 4. Memperbarui data proyek (UPDATE / PUT)
-// ==========================================
 const updatedokumen = async (req, res) => {
     try {
-        const dokumens = await dokumenModel.getAlldokumens();
-        const { id } = req.params;
-        const data = req.body;
+        const data = { ...req.body };
+        delete data.dibuat_oleh;
 
-        // Validasi: pastikan judul tidak kosong
-        if (!data.judul) {
-            return res.status(400).json({
-                success: false,
-                message: 'Kolom "judul" wajib diisi!'
-            });
+        const result = await dokumenModel.updatedokumen(req.params.id, data);
+        if (result.kosong) {
+            return res.status(400).json({ success: false, message: 'Tidak ada data yang diubah.' });
         }
-
-        const result = await dokumenModel.updatedokumen(id, data);
-
-        if (result.affectedRows === 0) {
-            return res.status(404).json({
-                success: false,
-                message: `Proyek dengan ID ${id} tidak ditemukan.`
-            });
-        }
-
-        res.status(200).json({
-            success: true,
-            message: 'Data proyek berhasil diperbarui.',
-            data: dokumens
-        });
+        if (result.affectedRows === 0) return tidakAda(res, req.params.id);
+        res.status(200).json({ success: true, message: 'Data berhasil diperbarui.' });
     } catch (error) {
-        console.error('Error updatedokumen:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: error.message
-        });
+        gagal(res, error);
     }
 };
 
-// ==========================================
-// 5. Menghapus proyek (DELETE)
-// ==========================================
 const deletedokumen = async (req, res) => {
     try {
-        const { id } = req.params;
-        const result = await dokumenModel.deletedokumen(id);
-
-        if (result.affectedRows === 0) {
-            return res.status(404).json({
-                success: false,
-                message: `Proyek dengan ID ${id} tidak ditemukan.`
-            });
-        }
-
-        res.status(200).json({
-            success: true,
-            message: 'Proyek berhasil dihapus.'
-        });
+        const result = await dokumenModel.deletedokumen(req.params.id);
+        if (result.affectedRows === 0) return tidakAda(res, req.params.id);
+        res.status(200).json({ success: true, message: 'Data berhasil dihapus.' });
     } catch (error) {
-        console.error('Error deletedokumen:', error.message);
-        res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: error.message
-        });
+        gagal(res, error);
     }
 };
 
-module.exports = {
-    getAlldokumens,
-    getdokumenById,
-    createdokumen,
-    updatedokumen,
-    deletedokumen
+// Buat draf dokumen dengan AI, hasilnya selalu berstatus draf
+const generatedokumen = async (req, res) => {
+    const { jenis, judul, konsep, program_id } = req.body || {};
+    if (!['proposal', 'surat', 'sk', 'lpj', 'rencana'].includes(jenis) || !judul || !konsep) {
+        return res.status(400).json({ success: false, message: 'jenis, judul, dan konsep wajib diisi.' });
+    }
+    if (String(konsep).length > 4000) {
+        return res.status(400).json({ success: false, message: 'Konsep maksimal 4000 karakter.' });
+    }
+
+    let isi;
+    try {
+        isi = await buatDraf(jenis, konsep);
+    } catch (error) {
+        console.error('Error AI:', error.message);
+        const belumSiap = error.code === 'AI_BELUM_SIAP' || error.code === 'MODULE_NOT_FOUND';
+        return res.status(belumSiap ? 503 : 502).json({
+            success: false,
+            message: belumSiap ? 'Fitur AI belum dipasang di server.' : 'Layanan AI sedang bermasalah, coba lagi.'
+        });
+    }
+
+    try {
+        const result = await dokumenModel.createdokumen({
+            jenis, judul, program_id, prompt_ai: konsep, isi, status: 'draf', dibuat_oleh: req.user.id
+        });
+        res.status(201).json({ success: true, data: { id: result.insertId, isi } });
+    } catch (error) {
+        gagal(res, error);
+    }
 };
+
+module.exports = { generatedokumen, getAlldokumens, getdokumenById, createdokumen, updatedokumen, deletedokumen };

@@ -4,10 +4,10 @@ const notifikasiController = require('../controllers/notifikasiController');
 const { verifyToken, authorizeRoles } = require('../middleware/authMiddleware');
 
 // GET /api/notifikasis - Mengambil semua proyek
-router.get('/', notifikasiController.getAllnotifikasis);
+router.get('/', verifyToken, authorizeRoles('admin', 'anggota', 'pembina'), notifikasiController.getAllnotifikasis);
 
 // GET /api/notifikasis/:id - Mengambil satu proyek berdasarkan ID
-router.get('/:id', notifikasiController.getnotifikasiById);
+router.get('/:id', verifyToken, authorizeRoles('admin', 'anggota', 'pembina'), notifikasiController.getnotifikasiById);
 
 // POST /api/notifikasis - Menambahkan proyek baru
 router.post('/', verifyToken, authorizeRoles('admin'), notifikasiController.createnotifikasi);

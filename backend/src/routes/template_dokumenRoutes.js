@@ -4,10 +4,10 @@ const template_dokumenController = require('../controllers/template_dokumenContr
 const { verifyToken, authorizeRoles } = require('../middleware/authMiddleware');
 
 // GET /api/template_dokumens - Mengambil semua proyek
-router.get('/', template_dokumenController.getAlltemplate_dokumens);
+router.get('/', verifyToken, authorizeRoles('admin', 'anggota'), template_dokumenController.getAlltemplate_dokumens);
 
 // GET /api/template_dokumens/:id - Mengambil satu proyek berdasarkan ID
-router.get('/:id', template_dokumenController.gettemplate_dokumenById);
+router.get('/:id', verifyToken, authorizeRoles('admin', 'anggota'), template_dokumenController.gettemplate_dokumenById);
 
 // POST /api/template_dokumens - Menambahkan proyek baru
 router.post('/', verifyToken, authorizeRoles('admin'), template_dokumenController.createtemplate_dokumen);
